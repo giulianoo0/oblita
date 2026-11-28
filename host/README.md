@@ -1,6 +1,6 @@
 # Oblita Host
 
-Programa de console para Windows (também roda no macOS, para teste) que o professor abre na própria máquina durante uma prova sem internet. Ele repassa bytes entre os alunos e o painel do professor e grava na pasta da prova o que o painel mandar: não entende provas nem gabarito, então não tem o que vazar.
+Programa de console para Windows e macOS que o professor abre na própria máquina durante uma prova sem internet. Ele repassa bytes entre os alunos e o painel do professor e grava na pasta da prova o que o painel mandar: não entende provas nem gabarito, então não tem o que vazar.
 
 ## Tela
 
@@ -10,7 +10,7 @@ A janela mostra o logo, se está rodando, quantos alunos estão conectados, se o
 - `A` abre a pasta no Explorer (no Finder, no macOS);
 - `Q` sai, pedindo confirmação se houver alunos conectados.
 
-A pasta padrão é `Documentos/Oblita`, e a escolha fica em `%APPDATA%/Oblita/host.json`. Sem terminal (saída redirecionada, como no CI) ou com `--plain`, o programa só escreve o registro, como antes. Se a tela não abrir ou parar por erro, ele cai para esse modo e a prova continua. A tela roda numa thread própria e só lê números do hub, então travar a janela não trava a prova; com a tela, o QuickEdit do Windows fica desligado.
+A pasta padrão é `Documentos/Oblita` (`~/Documents/Oblita` no macOS), e a escolha fica em `%APPDATA%/Oblita/host.json` (`~/Library/Application Support/Oblita/host.json` no macOS). Sem terminal (saída redirecionada, como no CI) ou com `--plain`, o programa só escreve o registro, como antes. Se a tela não abrir ou parar por erro, ele cai para esse modo e a prova continua. A tela roda numa thread própria e só lê números do hub, então travar a janela não trava a prova; com a tela, o QuickEdit do Windows fica desligado.
 
 Para teste: `--pasta <caminho>` usa outra pasta só desta vez, e `--porta <n>` outra porta.
 

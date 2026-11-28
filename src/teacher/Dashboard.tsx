@@ -18,7 +18,11 @@ import { Marked, NoMatch, ResultsTable, RosterBar, rowsFor, studentPath, teamPat
 import { formatBytes } from './storageWatch'
 import './dash.css'
 
-const HOST_URL = import.meta.env.VITE_HOST_URL ?? 'https://github.com/giulianoo0/oblita/releases/latest/download/oblita-host.exe'
+// O programa tem um binário por plataforma. O navegador sabe onde está: um .exe não abre no Mac.
+const HOST_BASE = 'https://github.com/giulianoo0/oblita/releases/latest/download'
+const HOST_URL =
+  import.meta.env.VITE_HOST_URL ??
+  (navigator.userAgent.includes('Mac') ? `${HOST_BASE}/oblita-host-macos` : `${HOST_BASE}/oblita-host.exe`)
 const ALARM_MS = 3000
 const TAB_RETRY_MS = 2000
 const FEED_LIMIT = 200

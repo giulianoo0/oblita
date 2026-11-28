@@ -7,7 +7,7 @@ on:
     paths:
       - 'host/**'
       - '.github/workflows/host.yml'
-      # O site vai dentro do .exe, então mudar o site também gera um programa novo.
+      # O site vai dentro do binário, então mudar o site também gera um programa novo.
       - 'src/**'
       - 'shared/**'
       - 'public/**'
@@ -25,14 +25,22 @@ concurrency:
 
 jobs:
   build:
-    runs-on: windows-latest
+    strategy:
+      # Uma plataforma quebrada não pode impedir a outra de publicar.
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            asset: oblita-host.exe
+            # O smoke fala WebSocket com o binário; o PowerShell do Windows runner tem tudo.
+            smoke: windows
+          - os: macos-latest
+            asset: oblita-host-macos
+            smoke: none
+    runs-on: ${{ matrix.os }}
     env:
-      # Vai para dentro do .exe (host/src/update.rs) e para o oblita-host.version da release.
+      # Vai para dentro do binário (host/src/update.rs) e para o oblita-host.version da release.
       OBLITA_BUILD: ${{ github.sha }}
-    defaults:
-      run:
-        shell: pwsh
-        working-directory: host
     steps:
       - uses: actions/checkout@v7
 
@@ -41,14 +49,10 @@ jobs:
           node-version: 24
 
       - name: Build site
-        working-directory: .
         run: |
           npm ci --ignore-scripts
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npx vite build
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node scripts/postbuild.mjs
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -59,39 +63,58 @@ jobs:
           workspaces: host
 
       - name: Build
+        working-directory: host
         run: cargo build --release --locked
 
       - name: Test
+        working-directory: host
         run: cargo test --locked
 
       - name: Clippy
         continue-on-error: true
+        working-directory: host
         run: cargo clippy --all-targets --locked
 
+      # O macOS não tem o smoke de PowerShell (WebSocket): o `cargo test` acima já cobre o
+      # contrato do hub, e os e2e de navegador rodam contra o próprio binário.
       - name: Smoke test
+        if: matrix.smoke == 'windows'
+        shell: pwsh
+        working-directory: host
         run: ./smoke.ps1 -Exe target/release/oblita-host.exe
 
-      - name: Upload exe
+      # O binário vai com o nome que o painel baixa: oblita-host.exe no Windows,
+      # oblita-host-macos no Mac. O auto-update só existe no Windows (host/src/update.rs).
+      - name: Rename for release
+        shell: bash
+        working-directory: host
+        run: |
+          if [ "${{ matrix.smoke }}" = "windows" ]; then
+            mv target/release/oblita-host.exe "target/release/${{ matrix.asset }}"
+          else
+            mv target/release/oblita-host "target/release/${{ matrix.asset }}"
+          fi
+
+      - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: oblita-host
-          path: host/target/release/oblita-host.exe
+          name: ${{ matrix.asset }}
+          path: host/target/release/${{ matrix.asset }}
           if-no-files-found: error
 
       - name: Publish release
         if: github.ref == 'refs/heads/main'
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view host-latest *> $null
-          if ($LASTEXITCODE) {
-            gh release create host-latest --title "Oblita Host" --notes "Última versão do programa de rede local do Oblita." --target $env:GITHUB_SHA
-            if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          }
-          gh release upload host-latest target/release/oblita-host.exe --clobber
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          # Depois do .exe: quem vê o commit novo no .version já encontra o .exe dele.
-          # Sem BOM e sem quebra de linha; o programa só aceita o commit em hexadecimal.
-          [IO.File]::WriteAllText("$PWD/target/release/oblita-host.version", $env:OBLITA_BUILD)
-          gh release upload host-latest target/release/oblita-host.version --clobber
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          set -euo pipefail
+          gh release view host-latest >/dev/null 2>&1 ||
+            gh release create host-latest --title "Oblita Host" \
+              --notes "Última versão do programa de rede local do Oblita. Windows e macOS." \
+              --target "$GITHUB_SHA"
+          gh release upload host-latest "host/target/release/${{ matrix.asset }}" --clobber
+          # Depois do binário: quem vê o commit novo no .version já encontra o dele.
+          # Sem quebra de linha; o programa só aceita o commit em hexadecimal.
+          printf '%s' "$OBLITA_BUILD" > host/target/release/oblita-host.version
+          gh release upload host-latest host/target/release/oblita-host.version --clobber
