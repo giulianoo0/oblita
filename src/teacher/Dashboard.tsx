@@ -41,6 +41,11 @@ const demoSize = () => {
 // undefined enquanto lê do IndexedDB; null quando a sala não existe.
 export function useRoom(roomId: string) {
   const [room, setRoom] = useState<Room | null | undefined>(undefined)
+  // Diagnóstico do e2e: o MOTOR da sala roda aqui no navegador do professor, então o teste
+  // pergunta a ele por que a prova ainda não saiu, em vez de tentar deduzir pela tela.
+  useEffect(() => {
+    ;(window as unknown as { __room?: Room | null }).__room = room ?? null
+  }, [room])
   useEffect(() => {
     let live = true
     setRoom(undefined)

@@ -38,7 +38,43 @@ export interface TextQuestion {
   points: number
 }
 
-export type Question = CodeQuestion | ChoiceQuestion | TextQuestion
+// Topologia: o aluno monta/edita a rede num canvas colaborativo. O gabarito é opcional.
+export interface TopologyQuestion {
+  id: string
+  type: 'topology'
+  title: string
+  statement: string
+  points: number
+  /** Topologia inicial (semeada pelo professor), no formato do editor. */
+  starter?: Topology
+  /** O aluno pode carregar um .pkt/.json próprio e continuar dali. Desligado por padrão. */
+  allowImport?: boolean
+}
+
+export type Question = CodeQuestion | ChoiceQuestion | TextQuestion | TopologyQuestion
+
+/** Nó do canvas. `kind` é o tipo do dispositivo; `x`/`y` são a posição. */
+export interface TopologyNode {
+  id: string
+  kind: string
+  name: string
+  x: number
+  y: number
+  model?: string
+}
+/** Ligação entre duas portas de dois nós. */
+export interface TopologyLink {
+  id: string
+  from: string
+  fromPort: string
+  to: string
+  toPort: string
+  kind: string
+}
+export interface Topology {
+  nodes: TopologyNode[]
+  links: TopologyLink[]
+}
 
 export interface Exam {
   version: 1
@@ -135,8 +171,22 @@ export function validateExam(raw: unknown): { exam?: Exam; errors: string[] } {
         errors.push(`${at}.options precisa de id e text.`)
       else if (new Set(opts.map((o) => (o as { id: string }).id)).size !== opts.length)
         errors.push(`${at}.options tem id repetido.`)
+    } else if (q.type === 'topology') {
+      if (q.allowImport !== undefined && typeof q.allowImport !== 'boolean')
+        errors.push(`${at}.allowImport precisa ser true ou false.`)
+      if (q.starter !== undefined) {
+        const t = q.starter as unknown as Topology
+        if (!isObj(t) || !Array.isArray(t.nodes) || !Array.isArray(t.links))
+          errors.push(`${at}.starter precisa de nodes e links.`)
+        else if (t.nodes.length > 200 || t.links.length > 400)
+          errors.push(`${at}.starter grande demais (200 nós, 400 cabos).`)
+        else if (!t.nodes.every((n) => isObj(n) && str(n.id) && str(n.kind) && str(n.name) && typeof n.x === 'number' && typeof n.y === 'number'))
+          errors.push(`${at}.starter.nodes precisa de id, kind, name, x e y.`)
+        else if (!t.links.every((l) => isObj(l) && str(l.from) && str(l.to)))
+          errors.push(`${at}.starter.links precisa de from e to.`)
+      }
     } else if (q.type !== 'text') {
-      errors.push(`${at}.type aceita "code", "choice" e "text".`)
+      errors.push(`${at}.type aceita "code", "choice", "text" e "topology".`)
     }
   })
   return errors.length ? { errors } : { exam: raw as unknown as Exam, errors }
@@ -200,6 +250,7 @@ export function examForStudent(exam: Exam): Exam {
           multiple: q.multiple,
           options: q.options.map((o) => ({ id: o.id, text: o.text })),
         }
+      if (q.type === 'topology') return { ...base, type: 'topology', starter: q.starter, allowImport: q.allowImport }
       return { ...base, type: 'text' }
     }),
   }

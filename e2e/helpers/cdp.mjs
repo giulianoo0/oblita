@@ -327,6 +327,18 @@ export class Tab {
   async setFile(index, path) {
     const r = await this.send('Runtime.evaluate', { expression: `document.querySelectorAll('input[type=file]')[${index}]` })
     await this.send('DOM.setFileInputFiles', { files: [path], objectId: r.result.objectId })
+    // O React 19 escuta `change` na raiz por delegação: definir os arquivos pelo CDP não dispara
+    // o handler sozinho, então o evento é despachado aqui, como o navegador faria.
+    await this.send('Runtime.evaluate', {
+      expression: `(() => {
+        const el = document.querySelectorAll('input[type=file]')[${index}]
+        if (!el) return 'sem input'
+        el.dispatchEvent(new Event('input', { bubbles: true }))
+        el.dispatchEvent(new Event('change', { bubbles: true }))
+        return el.files?.length ?? 0
+      })()`,
+      returnByValue: true,
+    })
   }
 
   async shot(name) {

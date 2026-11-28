@@ -28,7 +28,9 @@ new Elysia()
   .use(createRelay())
   .get('/healthz', () => 'ok')
   .get('*', ({ path, set }) => serve(path, set.headers as Record<string, string>))
-  .listen(port)
+  // Host explícito: em loopback IPv4 o teste não colide com outro dev server que escute em ::1
+  // ou num IP de VPN da máquina.
+  .listen({ port, hostname: process.env.HOST_BIND || '0.0.0.0' })
 
 console.log(`oblita em http://localhost:${port}`)
 

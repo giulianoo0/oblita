@@ -1,5 +1,5 @@
 import type { Receipt } from './receipt'
-import type { Lang, Question } from './exam'
+import type { Lang, Question, Topology } from './exam'
 import type { Flow, QuestionClocks } from './flow'
 
 // 2: quadro comprimido, prova por partes, teste com o executável do aluno.
@@ -9,6 +9,8 @@ export const HUB_ORIGINS = [
   'http://localhost:5173',
   'http://localhost:3000',
   'http://localhost:3067',
+  'http://127.0.0.1:5173',
+  'http://127.0.0.1:3000',
   'http://127.0.0.1:3067',
   'https://localhost:3067',
   'https://127.0.0.1:3067',
@@ -113,6 +115,7 @@ export interface ProctorEvent {
 
 export type Answer =
   | { type: 'code'; lang: Lang; files: Record<string, string> }
+  | { type: 'topology'; topology: Topology }
   | { type: 'choice'; selected: string[] }
   | { type: 'text'; text: string }
 

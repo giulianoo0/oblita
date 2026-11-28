@@ -54,6 +54,7 @@ function answeredOf(team: Team, q: Question) {
   if (!a) return false
   if (a.type === 'text') return a.text.trim() !== ''
   if (a.type === 'choice') return a.selected.length > 0
+  if (a.type === 'topology') return a.topology.nodes.length > 0 || a.topology.links.length > 0
   const starter = (q.type === 'code' ? (q.starter?.[a.lang] ?? '') : '').trim()
   return Object.values(a.files).some((text) => text.trim() !== '' && text.trim() !== starter)
 }

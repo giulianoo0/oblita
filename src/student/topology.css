@@ -1,0 +1,140 @@
+/* Canvas de topologia da prova. Mesma linguagem do resto do oblita: pílulas, cantos grandes,
+   pouca borda, azul para interação. */
+
+.topo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  flex: 1;
+}
+
+.topo-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.topo-pal {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px 4px 5px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--surface, #f4f5f7);
+  color: var(--muted, #6b7280);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.topo-pal:hover {
+  border-color: var(--accent, #1a73e8);
+  color: var(--accent, #1a73e8);
+}
+.topo-pal img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.topo-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.topo-tools select,
+.topo-name {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border, #d5d8dd);
+  background: var(--surface, #fff);
+  color: inherit;
+}
+
+.topo-name { width: 150px; }
+
+.topo-hint { color: var(--accent, #1a73e8); }
+
+.topo-del {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border, #d5d8dd);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.topo-del:hover {
+  border-color: #b3261e;
+  color: #b3261e;
+}
+
+.topo-count {
+  margin-left: auto;
+  color: var(--muted, #6b7280);
+  font-variant-numeric: tabular-nums;
+}
+
+.topo-host {
+  position: relative;
+  flex: 1;
+  min-height: 360px;
+  border-radius: 14px;
+  border: 1px solid var(--border, #e6e8ec);
+  background:
+    linear-gradient(var(--grid, #eef0f3) 1px, transparent 1px) 0 0 / 22px 22px,
+    linear-gradient(90deg, var(--grid, #eef0f3) 1px, transparent 1px) 0 0 / 22px 22px,
+    var(--surface, #fff);
+  overflow: hidden;
+  touch-action: none;
+}
+
+.topo-links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.topo-link { pointer-events: auto; cursor: pointer; }
+.topo-link:hover path:last-child { stroke-width: 4; }
+
+.topo-node {
+  position: absolute;
+  width: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  cursor: grab;
+  user-select: none;
+}
+.topo-node:active { cursor: grabbing; }
+.topo-node img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+  pointer-events: none;
+}
+.topo-node span {
+  font-size: 10px;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--surface, #fff) 88%, transparent);
+  white-space: nowrap;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.topo-node.sel span { background: var(--accent, #1a73e8); color: #fff; }
+.topo-node.sel img { filter: drop-shadow(0 0 4px var(--accent, #1a73e8)); }
+.topo-node.src img { outline: 2px dashed var(--accent, #1a73e8); outline-offset: 3px; border-radius: 6px; }
+
+.topo-empty { color: var(--muted, #6b7280); font-size: 13px; }

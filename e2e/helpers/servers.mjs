@@ -5,12 +5,19 @@ import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import { killTree, sleep } from './cdp.mjs'
 
-const portFree = (port) =>
-  new Promise((res) => {
-    const srv = createServer()
-    srv.once('error', () => res(false))
-    srv.listen(port, '0.0.0.0', () => srv.close(() => res(true)))
-  })
+// O site precisa da porta em loopback; um listener em outro IP da máquina (VPN, container)
+// faz o bind em 0.0.0.0 falhar sem que a porta esteja realmente ocupada para o teste.
+const portFree = async (port) => {
+  const tryBind = (host) =>
+    new Promise((res) => {
+      const srv = createServer()
+      srv.once('error', () => res(false))
+      srv.listen(port, host, () => srv.close(() => res(true)))
+    })
+  if (await tryBind('0.0.0.0')) return true
+  // 0.0.0.0 falhou por um listener em IP específico; o teste usa localhost, então basta o IPv4.
+  return tryBind('127.0.0.1')
+}
 
 // Só faixa privada: o endereço de VPN (100.x) não conta como rede local para o navegador.
 export function lanIp() {
@@ -49,10 +56,18 @@ export class Servers {
   }
 
   async start() {
-    // O hub só entrega o token às origens conhecidas, e fora da 3000 só resta a 5173.
-    this.sitePort = (await portFree(3000)) ? 3000 : (await portFree(5173)) ? 5173 : null
-    if (!this.sitePort) throw new Error('portas 3000 e 5173 ocupadas: o hub recusaria o painel em qualquer outra')
-    this.origin = `http://localhost:${this.sitePort}`
+    // O hub só entrega o token às origens conhecidas: 3000, 5173 e 3067. As duas primeiras são
+    // as do dev comum; a 3067 é o modo HTTPS documentado e serve de saída quando as outras estão
+    // ocupadas por outro projeto na máquina.
+    // A 3067 é FRONT_PORT: nela o app se considera servido pelo programa do professor e pula o
+    // passo do IP, então não serve para testar a entrada do aluno. Só 3000 e 5173 valem.
+    const forced = Number(process.env.OBLITA_TEST_PORT || 0)
+    if (forced === 3067) throw new Error('3067 é FRONT_PORT: o formulário de entrada do aluno não aparece nela')
+    const candidates = forced ? [forced] : [3000, 5173]
+    this.sitePort = null
+    for (const port of candidates) if (await portFree(port)) { this.sitePort = port; break }
+    if (!this.sitePort) throw new Error(`portas ${candidates.join(', ')} ocupadas: o hub recusaria o painel em qualquer outra`)
+    this.origin = `http://127.0.0.1:${this.sitePort}`
     this.hubPort = 7787
     this.combined = this.sitePort === 3000 && (await portFree(7787))
     if (this.combined) {
@@ -68,14 +83,16 @@ export class Servers {
         }
       }
     }
-    this.site = this.spawn(['server/index.ts'], { PORT: String(this.sitePort) })
+    // HOST_BIND em loopback IPv4: a máquina pode ter outro dev server em ::1 ou num IP de VPN
+    // usando a mesma porta, e o teste só precisa de localhost.
+    this.site = this.spawn(['server/index.ts'], { PORT: String(this.sitePort), HOST_BIND: '127.0.0.1' })
     await this.waitUp(`${this.origin}/healthz`)
     await this.startHub()
     return this
   }
 
   async startCombined() {
-    this.site = this.spawn(['server/index.ts', '--hub'])
+    this.site = this.spawn(['server/index.ts', '--hub'], { HOST_BIND: '127.0.0.1' })
     await this.waitUp(`${this.origin}/healthz`)
     await this.waitUp(`http://127.0.0.1:${this.hubPort}/ping`)
   }

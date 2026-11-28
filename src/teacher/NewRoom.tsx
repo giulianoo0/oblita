@@ -10,12 +10,14 @@ import {
   type Question,
   type Solution,
   type Solutions,
+  type Topology,
 } from '../../shared/exam'
 import type { Flow } from '../../shared/flow'
 import { DEFAULT_TEAM_SIZE, type RoomMode, type Timing } from '../../shared/protocol'
 import { imageToMarkdown } from '../lib/image'
 import { randomId } from '../lib/store'
 import { Field, Modal, Pill, Segmented, Switch, browserIssue } from '../ui/kit'
+import { TopologyEditor } from './TopologyEditor'
 import { Room, activeRoom, registerRoom } from './room'
 
 interface DraftQuestion {
@@ -30,6 +32,10 @@ interface DraftQuestion {
   options: { id: string; text: string; correct: boolean }[]
   tests: HiddenTest[]
   reference: string
+  /** Topologia inicial da questão de topologia; vazio = o aluno começa do zero. */
+  starter?: Topology
+  /** Deixa o aluno carregar o próprio arquivo de topologia. */
+  allowImport?: boolean
 }
 
 const blank = (): DraftQuestion => ({
@@ -61,6 +67,8 @@ function draftsToFiles(title: string, durationMin: number, drafts: DraftQuestion
     } else if (d.type === 'choice') {
       questions.push({ ...base, type: 'choice', options: d.options.map((o) => ({ id: o.id, text: o.text })), multiple: d.options.filter((o) => o.correct).length > 1 })
       solutions.push({ questionId: base.id, type: 'choice', correct: d.options.filter((o) => o.correct).map((o) => o.id) })
+    } else if (d.type === 'topology') {
+      questions.push({ ...base, type: 'topology', starter: d.starter, allowImport: d.allowImport === true })
     } else {
       questions.push({ ...base, type: 'text' })
     }
@@ -452,7 +460,7 @@ function QuestionEditor({ index, draft: d, onChange, onRemove }: { index: number
       <div className="row wrap">
         <b className="num">{index + 1}</b>
         <div className="grow" />
-        <Segmented value={d.type} onChange={(type) => onChange({ type })} options={[{ value: 'code', label: 'Código' }, { value: 'choice', label: 'Múltipla' }, { value: 'text', label: 'Texto' }]} />
+        <Segmented value={d.type} onChange={(type) => onChange({ type })} options={[{ value: 'code', label: 'Código' }, { value: 'choice', label: 'Múltipla' }, { value: 'text', label: 'Texto' }, { value: 'topology', label: 'Topologia' }]} />
         {onRemove && (
           <Pill icon size="sm" aria-label="Remover questão" onClick={onRemove}>
             <Trash2 size={14} />
@@ -472,6 +480,18 @@ function QuestionEditor({ index, draft: d, onChange, onRemove }: { index: number
       <Field label="Enunciado">
         <textarea className="input" rows={4} value={d.statement} onChange={(e) => onChange({ statement: e.target.value })} />
       </Field>
+      {d.type === 'topology' && (
+        <>
+          {/* Fora de <Field>: o Field é um <label>, e um label envolvendo o canvas faz cada
+              clique (inclusive nos botões) focar o primeiro input e disparar o dele. */}
+          <div className="field">
+            <span>Topologia inicial</span>
+            <small className="field-hint">O aluno recebe esta rede no canvas. Pode deixar vazia, ou importar um .pkt como base.</small>
+            <TopologyEditor value={d.starter} onChange={(starter) => onChange({ starter })} />
+          </div>
+          <Switch label="Deixar o aluno importar um arquivo" hint="Ele carrega um .json/.pkt próprio e continua dali." checked={d.allowImport === true} onChange={(allowImport) => onChange({ allowImport })} />
+        </>
+      )}
       <div>
         <input
           ref={imageInput}

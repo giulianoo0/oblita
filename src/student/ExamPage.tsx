@@ -21,6 +21,7 @@ import { BLOCK_LIMITS, BLOCK_TITLES, CODE_LAYOUT, OTHER_LAYOUT, layoutKey } from
 import './exam.css'
 import { internalClipboard } from './proctor'
 import { defaultStarter, studentSession as session } from './session'
+import { TopologyAnswer } from './TopologyAnswer'
 
 // O Dia reveal do título dura 1500 ms; um respiro, e ele voa para o lugar dele no enunciado.
 const TITLE_HOLD_MS = 1750
@@ -714,6 +715,7 @@ function answered(q: Question) {
   if (!answer) return false
   if (answer.type === 'choice') return answer.selected.length > 0
   if (answer.type === 'text') return !!answer.text
+  if (answer.type === 'topology') return answer.topology.nodes.length > 0 || answer.topology.links.length > 0
   if (q.type !== 'code') return false
   const starter = (q.starter?.[answer.lang] ?? defaultStarter(answer.lang)).replace(/\r\n?/g, '\n')
   const names = Object.keys(answer.files)
@@ -840,7 +842,14 @@ function ExamRoom() {
               limits={BLOCK_LIMITS}
               blocks={[
                 { id: 'statement', title: BLOCK_TITLES.statement, body: statement },
-                { id: 'answer', title: BLOCK_TITLES.answer, body: question.type === 'choice' ? <ChoiceAnswer question={question} /> : <TextAnswer question={question} /> },
+                {
+                  id: 'answer',
+                  title: BLOCK_TITLES.answer,
+                  body:
+                    question.type === 'choice' ? <ChoiceAnswer question={question} />
+                    : question.type === 'topology' ? <TopologyAnswer questionId={question.id} starter={question.starter} />
+                    : <TextAnswer question={question} />,
+                },
               ]}
             />
           )}

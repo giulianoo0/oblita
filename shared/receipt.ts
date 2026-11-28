@@ -45,6 +45,7 @@ const signedBytes = (body: string) => new TextEncoder().encode(SIGNED_PREFIX + b
 export function answerFiles(answer: Answer): [string, string][] {
   if (answer.type === 'code') return Object.entries(answer.files)
   if (answer.type === 'text') return [['resposta.txt', answer.text]]
+  if (answer.type === 'topology') return [['topologia.json', JSON.stringify(answer.topology, null, 2) + '\n']]
   return [['resposta.txt', answer.selected.join(', ') + '\n']]
 }
 

@@ -28,6 +28,7 @@ import { idb, requestPersistence } from '../lib/idb'
 import { Observable, randomId } from '../lib/store'
 import { LinkError, connectCode, connectHub, type ConnectError, type Link } from '../net/link'
 import { ExamDoc } from '../collab/examDoc'
+import { TopologyDoc } from '../collab/topologyDoc'
 import { compile, run, type CompileResult } from '../compiler/client'
 import { BUILD, pinBuild, unpinBuild } from '../lib/offline'
 import { Proctor, enterFullscreen, isExtendedDisplay, requestScreen } from './proctor'
@@ -110,6 +111,8 @@ export class StudentSession extends Observable {
   beaconCode: number | null = null
   countdownEnds = 0
   doc = new ExamDoc()
+  // Topologia vive em doc próprio: as chaves são as mesmas (`topo:<qid>`), mas o documento não.
+  topologyDoc = new TopologyDoc(this.doc.doc)
   awareness = new Awareness(this.doc.doc)
   resumed = false
   testing = false
@@ -199,6 +202,7 @@ export class StudentSession extends Observable {
     this.awareness.destroy()
     this.doc.destroy()
     this.doc = new ExamDoc()
+    this.topologyDoc = new TopologyDoc(this.doc.doc)
     this.awareness = new Awareness(this.doc.doc)
     this.watchDoc()
   }
@@ -693,6 +697,9 @@ export class StudentSession extends Observable {
     s.exam = { ...s.exam, questions: order.map((id) => current.get(id)!) }
     s.clocks = safeClocks(msg.clocks)
     void this.persist()
+    // Sem este aviso a tela não redesenha: a questão entra no estado e o aluno continua vendo
+    // "Aguardando o professor liberar uma questão".
+    this.changed()
     // Questão nova traz o código inicial no documento do professor: pede o que falta.
     if ((msg.add?.length ?? 0) + (msg.restore?.length ?? 0) > 0) this.syncDoc()
   }
@@ -996,6 +1003,7 @@ export class StudentSession extends Observable {
   answerOf(questionId: string): Answer | undefined {
     const q = this.saved?.exam?.questions.find((x) => x.id === questionId)
     if (q?.type === 'code') return this.doc.snapshot(questionId) ?? undefined
+    if (q?.type === 'topology') return this.topologyDoc.snapshot(questionId) ?? undefined
     return this.saved?.answers[questionId]?.answer
   }
 
@@ -1300,7 +1308,7 @@ export class StudentSession extends Observable {
 }
 
 const MAX_MEM_CHUNKS = 64 * 1024 * 1024
-const QUESTION_TYPES = new Set(['code', 'choice', 'text'])
+const QUESTION_TYPES = new Set(['code', 'choice', 'text', 'topology'])
 
 // O professor é confiável, mas um quadro torto não pode quebrar a tela: só a forma é conferida.
 function safeQuestion(q: unknown): q is Question {

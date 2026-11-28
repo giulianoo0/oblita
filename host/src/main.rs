@@ -69,11 +69,15 @@ static FRONT_UP: AtomicBool = AtomicBool::new(false);
 pub fn front_up() -> bool {
     FRONT_UP.load(Ordering::Relaxed)
 }
-const HUB_ORIGINS: [&str; 7] = [
+// Tem de espelhar HUB_ORIGINS de shared/protocol.ts: uma origem que o painel aceita e o hub
+// recusa vira uma sala que não conecta, sem mensagem clara.
+const HUB_ORIGINS: [&str; 9] = [
     "https://oblita.giuli.dev",
     "http://localhost:5173",
     "http://localhost:3000",
     "http://localhost:3067",
+    "http://127.0.0.1:5173",
+    "http://127.0.0.1:3000",
     "http://127.0.0.1:3067",
     "https://localhost:3067",
     "https://127.0.0.1:3067",

@@ -7,7 +7,8 @@ import { join } from 'node:path'
 import { HubOp, decodeHub, encodeHub } from '../shared/frames'
 import { HUB_ORIGINS, HUB_PORT } from '../shared/protocol'
 
-const EXE = join(import.meta.dir, '../host/target/release/oblita-host.exe')
+// O cargo nomeia o binário com o sufixo da plataforma: .exe só no Windows.
+const EXE = join(import.meta.dir, `../host/target/release/oblita-host${process.platform === 'win32' ? '.exe' : ''}`)
 const present = existsSync(EXE)
 if (!present) console.warn(`hub-rust: testes pulados, ${EXE} não existe. Rode "cargo build --release" em host/.`)
 

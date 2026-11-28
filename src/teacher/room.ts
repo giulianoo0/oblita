@@ -37,6 +37,7 @@ import { idb, requestPersistence } from '../lib/idb'
 import { Observable, randomId } from '../lib/store'
 import { addTime, expiredQuestions, isOpen, isVisible, release, visibleExam, withdraw, type Flow, type QuestionClocks } from '../../shared/flow'
 import { ExamDoc } from '../collab/examDoc'
+import { TopologyDoc } from '../collab/topologyDoc'
 import { connectHubBus, connectRelayBus, connectRtcBus, type Bus } from '../net/bus'
 import { hubUrls } from '../net/link'
 import { compile, run, setCompilePool, type CompileResult } from '../compiler/client'
@@ -851,6 +852,13 @@ export class Room extends Observable {
     if (!this.exam.questions.some((q) => q.id === questionId)) return false
     if (a?.type === 'text') return typeof a.text === 'string' && a.text.length <= 256 * 1024
     if (a?.type === 'choice') return Array.isArray(a.selected) && a.selected.every((x) => typeof x === 'string')
+    if (a?.type === 'topology') {
+      const t = a.topology
+      if (!t || !Array.isArray(t.nodes) || !Array.isArray(t.links)) return false
+      if (t.nodes.length > 500 || t.links.length > 1000) return false
+      return t.nodes.every((n) => n && typeof n.id === 'string' && typeof n.kind === 'string' && typeof n.name === 'string' && Number.isFinite(n.x) && Number.isFinite(n.y))
+        && t.links.every((l) => l && typeof l.id === 'string' && typeof l.from === 'string' && typeof l.to === 'string')
+    }
     return a?.type === 'code' && (a.lang === 'c' || a.lang === 'cpp') && validFiles(a.files)
   }
 
@@ -969,7 +977,8 @@ export class Room extends Observable {
 
   private ready(s: Student) {
     const st = s.status
-    return st.screen && st.fullscreen && !st.extended && (!this.config.requireIsolation || st.isolated === true)
+    const ok = st.screen && st.fullscreen && !st.extended && (!this.config.requireIsolation || st.isolated === true)
+    return ok
   }
 
   get flow(): Flow {
@@ -1017,6 +1026,17 @@ export class Room extends Observable {
   }
 
   // A prova só sai para quem já está sob vigilância. Quem não está pronto segue esperando.
+  // Diagnóstico do e2e: o porquê de a prova ainda não ter saído para um aluno.
+  examGate(s: Student) {
+    return {
+      phase: this.phase, examSent: s.examSent, peer: !!s.peer, finished: !!s.finishedAt,
+      endsAt: !!this.endsAtOf(s), flow: this.flow, mode: this.config.mode, group: !!s.groupId,
+      requireIsolation: this.config.requireIsolation,
+      status: { ...s.status },
+      ready: this.ready(s),
+    }
+  }
+
   private maybeSendExam(s: Student) {
     const endsAt = this.endsAtOf(s)
     if (this.phase !== 'running' || s.examSent || !s.peer || s.finishedAt) return
@@ -1642,6 +1662,11 @@ export class Room extends Observable {
 
   // ---- documento colaborativo
 
+  // A topologia compartilha o Y.Doc do ExamDoc: nada de canal novo no protocolo.
+  topologyDocOf(team: Team) {
+    return new TopologyDoc(this.docOf(team).doc)
+  }
+
   docOf(team: Team) {
     let doc = this.docs.get(team.key)
     if (!doc) {
@@ -1659,6 +1684,11 @@ export class Room extends Observable {
       if (q.type !== 'code' || !isVisible(this.flow, this.clocks[q.id])) continue
       const lang = q.languages[0]
       doc.seed(q.id, lang, mainFile(lang), q.starter?.[lang] ?? defaultStarter(lang))
+    }
+    const topo = this.topologyDocOf(team)
+    for (const q of this.exam.questions) {
+      if (q.type !== 'topology' || !q.starter || !isVisible(this.flow, this.clocks[q.id])) continue
+      topo.seed(q.id, q.starter)
     }
     this.extractAnswers(team)
   }
@@ -1713,11 +1743,18 @@ export class Room extends Observable {
   private extractAnswers(team: Team) {
     const doc = this.docs.get(team.key)
     if (!doc) return
+    const topo = this.topologyDocOf(team)
     for (const q of this.exam.questions) {
-      if (q.type !== 'code' || this.clocks[q.id]?.closed) continue
-      const answer = doc.snapshot(q.id)
-      if (!answer || !validFiles(answer.files)) continue
-      team.answers[q.id] = { answer, rev: (team.answers[q.id]?.rev ?? 0) + 1 }
+      if (this.clocks[q.id]?.closed) continue
+      if (q.type === 'code') {
+        const answer = doc.snapshot(q.id)
+        if (!answer || !validFiles(answer.files)) continue
+        team.answers[q.id] = { answer, rev: (team.answers[q.id]?.rev ?? 0) + 1 }
+      } else if (q.type === 'topology') {
+        const answer = topo.snapshot(q.id)
+        if (!answer) continue
+        team.answers[q.id] = { answer, rev: (team.answers[q.id]?.rev ?? 0) + 1 }
+      }
     }
   }
 
